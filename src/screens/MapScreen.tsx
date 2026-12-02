@@ -15,6 +15,7 @@ export default function MapScreen() {
     navigator.geolocation ? null : 'Geolocation is not supported by this device.',
   )
   const [userLocation, setUserLocationState] = useState<{ lat: number; lng: number } | null>(null)
+  const [originCenter, setOriginCenter] = useState<{ lat: number; lng: number } | null>(null)
   const [destination, setDestination] = useState<{ lat: number; lng: number; label: string } | null>(null)
   const [profile, setProfile] = useState<RouteProfile>('driving')
   const [routing, setRouting] = useState(false)
@@ -60,6 +61,11 @@ export default function MapScreen() {
       const name = feature.properties?.name || query
       const city = feature.properties?.city
       const label = city ? `${name}, ${city}` : name
+      // Capture origin (map center) before flying to destination.
+      if (!userLocation) {
+        const c = mapRef.current?.getCenter()
+        if (c) setOriginCenter({ lat: c.lat, lng: c.lng })
+      }
       mapRef.current?.flyTo(lng, lat, 15)
       mapRef.current?.setDestination(lat, lng, label)
       setDestination({ lat, lng, label })
@@ -78,7 +84,7 @@ export default function MapScreen() {
       setRouteError('Routing requires an internet connection.')
       return
     }
-    const origin = userLocation ?? mapRef.current?.getCenter() ?? null
+    const origin = userLocation ?? originCenter ?? mapRef.current?.getCenter() ?? null
     if (!origin) {
       setRouteError('Map not ready yet.')
       return
@@ -167,7 +173,7 @@ export default function MapScreen() {
             </ol>
           )}
           <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 6 }}>
-            {userLocation ? 'Origin: your GPS location.' : 'Origin: current map center (no GPS).'} Online routing via OSRM (public demo). Offline routing not available yet.
+            {userLocation ? 'Origin: your GPS location.' : originCenter ? 'Origin: map center when searched.' : 'Origin: current map center.'} Online routing via OSRM (public demo). Offline routing not available yet.
           </div>
         </div>
       )}

@@ -171,6 +171,7 @@ Statuses: COMPLETE/PARTIAL/BLOCKED/NOT STARTED.
 - [x] Evaluate routing engines: OSRM public demo API chosen for online routing (no key, CORS-friendly); GraphHopper/Valhalla deferred (require keys/self-host).
 - [x] Add routing client (`src/lib/routing.ts`): fetchRoute (driving/walking/cycling), distance/duration formatting, turn-by-turn step formatting.
 - [x] MapView: route polyline layer (GeoJSON), setRoute/clearRoute/fitRoute imperative methods.
+- [x] Map readiness: use `style.load` (style ready) instead of `load` (waits for tiles), which never fires in restricted/offline tile environments; removed synchronous workaround.
 - [x] MapScreen: profile selector (car/walk/bike), Directions button, clear route, distance/duration summary, collapsible turn-by-turn steps.
 - [x] Origin fallback: uses GPS when available, otherwise current map center (works on desktop/no permission).
 - [x] Honest offline handling: routing requires internet; offline message shown.
