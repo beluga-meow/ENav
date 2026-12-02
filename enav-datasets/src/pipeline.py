@@ -18,7 +18,6 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.config import PH_BOUNDS
 from src.ingest.permission import SourceLicense, check_permission, PermissionDenied
 from src.validate.gtfs import validate_gtfs_dir
 from src.parse.gtfs import parse_gtfs
@@ -28,7 +27,7 @@ from src.normalize.gtfs_to_enav import (
 )
 from src.dedup.duplicates import find_duplicate_stops, find_duplicate_routes
 from src.export.sqlite_loader import create_db, load_all
-from src.provenance.provenance import source_record, verification_record
+from src.provenance.provenance import source_record
 
 
 GTFS_ROUTE_TYPE_TO_MODE = {

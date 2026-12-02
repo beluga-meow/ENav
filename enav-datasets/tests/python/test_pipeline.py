@@ -1,13 +1,8 @@
-import sys
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent.parent
-sys.path.insert(0, str(ROOT))
-
 from src.pipeline import run_gtfs_pipeline
 from src.ingest.permission import PermissionDenied
 
-FIXTURE = ROOT / "tests" / "fixtures" / "synthetic_gtfs"
+FIXTURE = Path(__file__).resolve().parent.parent.parent / "tests" / "fixtures" / "synthetic_gtfs"
 
 
 def test_pipeline_runs_on_synthetic(tmp_path):

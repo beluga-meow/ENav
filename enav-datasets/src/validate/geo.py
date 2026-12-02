@@ -1,14 +1,7 @@
 """Geographic validation for Philippine coordinates."""
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from src.config import PH_BOUNDS
+from ..config import PH_BOUNDS
 
 
 def in_philippines(lat: float, lon: float) -> bool:
