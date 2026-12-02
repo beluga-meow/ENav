@@ -1,0 +1,3 @@
+# ENav dataset pipeline dependencies
+# Core (stdlib only for pipeline; pytest for tests)
+pytest>=8.0

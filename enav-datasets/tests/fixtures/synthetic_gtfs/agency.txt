@@ -1,0 +1,2 @@
+agency_id,agency_name,agency_url,agency_timezone,agency_lang
+A1,Synthetic Transit,http://example.test,Asia/Manila,en

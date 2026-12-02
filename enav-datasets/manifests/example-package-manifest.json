@@ -1,0 +1,15 @@
+{
+  "package_id": "enav-ph-metro-manila",
+  "region_id": "NCR",
+  "package_version": "0.0.0",
+  "generated_at": "2026-12-02T00:00:00+00:00",
+  "data_sources": [],
+  "licenses": [],
+  "supported_transport_modes": [],
+  "geographic_bounds": { "minLat": 14.3, "minLon": 120.8, "maxLat": 14.8, "maxLon": 121.2 },
+  "record_counts": { "routes": 0, "stops": 0, "trips": 0 },
+  "file_sizes": {},
+  "checksums": {},
+  "minimum_app_version": "0.1.0",
+  "known_limitations": "No verified transit data bundled. Geographic framework only. See docs/12_COVERAGE_STATUS.md."
+}

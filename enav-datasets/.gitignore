@@ -1,0 +1,21 @@
+# Downloaded (possibly restricted) raw datasets — never commit
+data/raw/
+data/normalized/
+*.zip
+*.gtfs
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+
+# Reports generated at runtime
+reports/*.json
+reports/*.csv
