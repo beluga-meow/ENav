@@ -158,6 +158,7 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
     child_to_master: Dict[int, int] = {}
     master_children: Dict[int, List[int]] = {}
     rel_ids = {r[0] for r in relations}
+    rel_by_id = {r[0]: r for r in relations}
     for mid, _mtags, mmembers in masters:
         kids = [mref for (mtype, mref, _role) in mmembers if mtype == "r" and mref in rel_ids]
         if not kids:
@@ -165,6 +166,43 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
         master_children[mid] = kids
         for k in kids:
             child_to_master[k] = mid
+
+    # First stop id per route relation (stop order signal)
+    def _first_stop_id(members):
+        for mtype, mref, role in members:
+            if mtype == "n" and role in ("", "stop", "platform", "stop_entry_only", "stop_exit_only"):
+                return mref
+        # fallback: first node member
+        for mtype, mref, _role in members:
+            if mtype == "n":
+                return mref
+        return None
+
+    first_stop_of = {r[0]: _first_stop_id(r[2]) for r in relations}
+
+    # Direction assignment per child: master member order, refined by stop order.
+    child_direction: Dict[int, int] = {}
+    for mid, kids in master_children.items():
+        firsts = [first_stop_of.get(k) for k in kids]
+        if len(kids) == 1:
+            dirs = [0]
+        elif len(kids) == 2:
+            t0 = rel_by_id[kids[0]][1]
+            t1 = rel_by_id[kids[1]][1]
+            f0, to0 = t0.get("from"), t0.get("to")
+            f1, to1 = t1.get("from"), t1.get("to")
+            if f0 and to0 and f1 and to1 and f0 == to1 and to0 == f1:
+                # Opposite directions: direction 0 = lexicographically smaller origin.
+                dirs = [0, 1] if f0 <= f1 else [1, 0]
+            elif firsts[0] is not None and firsts[0] == firsts[1]:
+                # Same starting stop -> swap to keep directions distinct.
+                dirs = [1, 0]
+            else:
+                dirs = [0, 1]
+        else:
+            dirs = [i % 2 for i in range(len(kids))]
+        for k, d in zip(kids, dirs):
+            child_direction[k] = d
 
     needed_ways: set = set()
     for _rid, _tags, members in relations:
@@ -261,22 +299,13 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
 
     stop_assoc = 0
     shape_pts_total = 0
-    master_direction_used: Dict[int, set] = {}
     for rid, tags, members in relations:
         route = (tags.get("route") or "").lower()
         if route not in STOP_ROUTE_TYPES:
             continue
         master_id = child_to_master.get(rid)
         route_id = f"osm:relation:{master_id}" if master_id is not None else f"osm:relation:{rid}"
-        if master_id is not None:
-            used = master_direction_used.setdefault(master_id, set())
-            name_l = (tags.get("name") or "").lower()
-            direction = 1 if ("inbound" in name_l or "backward" in name_l or "return" in name_l) else 0
-            if direction in used:
-                direction = 1 - direction
-            used.add(direction)
-        else:
-            direction = 0
+        direction = child_direction.get(rid, 0) if master_id is not None else 0
 
         route_stops: List[int] = []
         seen = set()
