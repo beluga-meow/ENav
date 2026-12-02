@@ -3,7 +3,8 @@ import { allFares } from '../lib/fare'
 
 export default function FareScreen() {
   const [km, setKm] = useState(5)
-  const results = allFares(km)
+  const [discounted, setDiscounted] = useState(false)
+  const results = allFares(km, discounted)
 
   return (
     <div style={{ padding: 16 }}>
@@ -18,8 +19,12 @@ export default function FareScreen() {
           onChange={(e) => setKm(Number(e.target.value))}
           style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid var(--color-border)', background: 'var(--color-surface)', marginTop: 4 }}
         />
+        <label style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6, marginTop: 8 }}>
+          <input type="checkbox" checked={discounted} onChange={(e) => setDiscounted(e.target.checked)} />
+          Apply 20% discount (student / senior / PWD)
+        </label>
         <p style={{ color: 'var(--color-text-muted)', fontSize: 12, marginTop: 6 }}>
-          Estimates only. Actual fares vary by operator, discounts, and regulation.
+          Estimates only (LTFRB rates eff. 2026-09-28). Actual fares vary by operator, discounts, and regulation.
         </p>
       </div>
       <div className="card" style={{ marginTop: 12 }}>
@@ -30,7 +35,7 @@ export default function FareScreen() {
               <strong>{r.label}</strong>
               <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{r.note}</div>
             </div>
-            <span>₱{r.amountPhp.toFixed(2)}</span>
+            <span>₱{(discounted ? r.discountedPhp : r.amountPhp).toFixed(2)}</span>
           </div>
         ))}
       </div>
