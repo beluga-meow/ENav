@@ -3,7 +3,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import type { MapViewHandle } from '../components/MapView'
 import { fetchRoute, formatDistance, formatDuration, type RouteProfile, type RouteResult } from '../lib/routing'
 import { type HazardType } from '../lib/db'
-import { HAZARD_TYPES, hazardMeta, addHazardReport, listHazardReports, fetchWeather, weatherCodeLabel, type WeatherSnapshot } from '../lib/hazards'
+import { HAZARD_TYPES, hazardMeta, addHazardReport, listHazardReports, fetchWeather, weatherCodeLabel, haversineKm, type WeatherSnapshot } from '../lib/hazards'
 
 const MapView = lazy(() => import('../components/MapView'))
 
@@ -31,6 +31,8 @@ export default function MapScreen() {
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
   const [weatherLoading, setWeatherLoading] = useState(false)
   const [weatherError, setWeatherError] = useState<string | null>(null)
+  const weatherLastFetchRef = useRef(0)
+  const weatherLastLocRef = useRef<{ lat: number; lng: number } | null>(null)
 
   // GPS tracking once map is ready
   useEffect(() => {
@@ -71,17 +73,28 @@ export default function MapScreen() {
     refreshHazards()
   }, [mapReady])
 
-  // Weather (online only)
+  // Weather (online only), throttled to avoid spamming the free API.
   useEffect(() => {
     if (!online) return
     const c = userLocation ?? mapRef.current?.getCenter()
     if (!c) return
+    const now = Date.now()
+    const lastLoc = weatherLastLocRef.current
+    const significantMove =
+      !lastLoc ||
+      haversineKm(lastLoc.lat, lastLoc.lng, c.lat, c.lng) > 1
+    const stale = now - weatherLastFetchRef.current > 5 * 60 * 1000
+    if (!significantMove && !stale && weatherLastFetchRef.current !== 0) return
     let cancelled = false
     setWeatherLoading(true)
     setWeatherError(null)
     fetchWeather(c.lat, c.lng)
       .then((w) => {
-        if (!cancelled) setWeather(w)
+        if (!cancelled) {
+          setWeather(w)
+          weatherLastFetchRef.current = Date.now()
+          weatherLastLocRef.current = { lat: c.lat, lng: c.lng }
+        }
       })
       .catch(() => {
         if (!cancelled) setWeatherError('Weather unavailable.')
