@@ -31,7 +31,9 @@ export default function MapScreen() {
   const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
   const [weatherLoading, setWeatherLoading] = useState(false)
   const [weatherError, setWeatherError] = useState<string | null>(null)
-  const weatherLastFetchRef = useRef(0)
+  const weatherLastAttemptRef = useRef(0)
+  const weatherLastSuccessRef = useRef(0)
+  const weatherBackoffRef = useRef(60_000)
   const weatherLastLocRef = useRef<{ lat: number; lng: number } | null>(null)
 
   // GPS tracking once map is ready
@@ -83,8 +85,10 @@ export default function MapScreen() {
     const significantMove =
       !lastLoc ||
       haversineKm(lastLoc.lat, lastLoc.lng, c.lat, c.lng) > 1
-    const stale = now - weatherLastFetchRef.current > 5 * 60 * 1000
-    if (!significantMove && !stale && weatherLastFetchRef.current !== 0) return
+    const stale = now - weatherLastSuccessRef.current > 5 * 60 * 1000
+    const backoffElapsed = now - weatherLastAttemptRef.current >= weatherBackoffRef.current
+    if (!significantMove && !stale && !backoffElapsed) return
+    weatherLastAttemptRef.current = now
     let cancelled = false
     setWeatherLoading(true)
     setWeatherError(null)
@@ -92,12 +96,16 @@ export default function MapScreen() {
       .then((w) => {
         if (!cancelled) {
           setWeather(w)
-          weatherLastFetchRef.current = Date.now()
+          weatherLastSuccessRef.current = Date.now()
           weatherLastLocRef.current = { lat: c.lat, lng: c.lng }
+          weatherBackoffRef.current = 60_000
         }
       })
       .catch(() => {
-        if (!cancelled) setWeatherError('Weather unavailable.')
+        if (!cancelled) {
+          setWeatherError('Weather unavailable.')
+          weatherBackoffRef.current = Math.min(weatherBackoffRef.current * 2, 600_000)
+        }
       })
       .finally(() => {
         if (!cancelled) setWeatherLoading(false)
