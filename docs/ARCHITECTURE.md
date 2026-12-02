@@ -166,3 +166,23 @@ Statuses: COMPLETE/PARTIAL/BLOCKED/NOT STARTED.
 - Build: tsc -b passes; vite build passes (bundle larger due to MapLibre).
 - Tests: Vitest — db.test.ts, online-status.test.tsx (9 tests).
 - Next: Phase 3 road navigation; evaluate routing engines.
+
+## 20. Phase 3 implementation plan (Road navigation)
+- [x] Evaluate routing engines: OSRM public demo API chosen for online routing (no key, CORS-friendly); GraphHopper/Valhalla deferred (require keys/self-host).
+- [x] Add routing client (`src/lib/routing.ts`): fetchRoute (driving/walking/cycling), distance/duration formatting, turn-by-turn step formatting.
+- [x] MapView: route polyline layer (GeoJSON), setRoute/clearRoute/fitRoute imperative methods.
+- [x] MapScreen: profile selector (car/walk/bike), Directions button, clear route, distance/duration summary, collapsible turn-by-turn steps.
+- [x] Origin fallback: uses GPS when available, otherwise current map center (works on desktop/no permission).
+- [x] Honest offline handling: routing requires internet; offline message shown.
+- [ ] Offline routing graph + client-side engine (Phase 3+; requires packaged road graph + WASM engine).
+- [ ] Rerouting on deviation; voice guidance; lane guidance (later).
+- [ ] Capacitor Android platform add (requires SDK) — see docs/ANDROID_SETUP.md.
+
+## 21. Development report (Phase 3)
+- Completed: OSRM online routing integrated; route drawn on map; distance/duration; turn-by-turn steps; profile selector; offline honest message.
+- Partial: routing is online-only (OSRM public demo); not production-grade (fair-use limits); no offline routing yet.
+- Blocked: Android platform (SDK not in env); offline routing graph (Phase 7 backend + packaging).
+- Not started: transit, delivery, fitness tracking, backend.
+- Build: tsc -b passes; vite build passes.
+- Tests: Vitest — db.test.ts, online-status.test.tsx (9 tests).
+- Next: Phase 4 public transport (no invented data; requires verified datasets).
