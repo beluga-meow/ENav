@@ -78,6 +78,7 @@ def stop_name(tags: dict, osm_id: int) -> str:
 def _collect_stops_and_relations(pbf_path: str):
     stops: Dict[int, Tuple[float, float, dict]] = {}
     relations: List[Tuple[int, dict, List[Tuple[str, int, str]]]] = []
+    masters: List[Tuple[int, dict, List[Tuple[str, int, str]]]] = []
 
     class NodeH(osmium.SimpleHandler):
         def node(self, n):
@@ -101,7 +102,22 @@ def _collect_stops_and_relations(pbf_path: str):
 
     osmium.apply(osmium.io.Reader(pbf_path), EntityFilter(bits.RELATION),
                  TagFilter(("type", "route")), RelH())
-    return stops, relations
+
+    class MasterH(osmium.SimpleHandler):
+        def relation(self, r):
+            tags = {t.k: t.v for t in r.tags}
+            if tags.get("type") != "route_master":
+                return
+            route = (tags.get("route_master") or tags.get("route") or "").lower()
+            if route and route not in STOP_ROUTE_TYPES:
+                # still collect; children filtered later
+                pass
+            members = [(m.type, m.ref, (m.role or "")) for m in r.members]
+            masters.append((r.id, tags, members))
+
+    osmium.apply(osmium.io.Reader(pbf_path), EntityFilter(bits.RELATION),
+                 TagFilter(("type", "route_master")), MasterH())
+    return stops, relations, masters
 
 
 def _collect_way_geometries(pbf_path: str, needed: set) -> Dict[int, List[Tuple[float, float]]]:
@@ -136,7 +152,19 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
     if access_date is None:
         access_date = datetime.now(timezone.utc).date().isoformat()
 
-    stops, relations = _collect_stops_and_relations(pbf_path)
+    stops, relations, masters = _collect_stops_and_relations(pbf_path)
+
+    # Map child route relation id -> master relation id
+    child_to_master: Dict[int, int] = {}
+    master_children: Dict[int, List[int]] = {}
+    rel_ids = {r[0] for r in relations}
+    for mid, _mtags, mmembers in masters:
+        kids = [mref for (mtype, mref, _role) in mmembers if mtype == "r" and mref in rel_ids]
+        if not kids:
+            continue
+        master_children[mid] = kids
+        for k in kids:
+            child_to_master[k] = mid
 
     needed_ways: set = set()
     for _rid, _tags, members in relations:
@@ -183,10 +211,34 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
             (sid, stop_name(tags, nid), lat, lon, source_id, "UNVERIFIED"),
         )
 
+    # Create route rows: one per route_master (with >=1 known child) and one per standalone route relation.
     route_count = 0
-    stop_assoc = 0
-    shape_pts_total = 0
+    for mid, mtags, _mmembers in masters:
+        if mid not in master_children:
+            continue
+        route = (mtags.get("route_master") or mtags.get("route") or "bus").lower()
+        if route not in STOP_ROUTE_TYPES:
+            route = "bus"
+        route_id = f"osm:relation:{mid}"
+        short = mtags.get("ref") or mtags.get("name") or None
+        longn = mtags.get("name") or mtags.get("ref") or None
+        color = (mtags.get("colour") or mtags.get("color") or "").lstrip("#") or None
+        if color and len(color) not in (3, 6):
+            color = None
+        mode_id = _mode_for(route, mtags)
+        gtype = GTFS_ROUTE_TYPE.get(route, 3)
+        conn.execute(
+            "INSERT OR IGNORE INTO routes (route_id, agency_id, route_short_name, route_long_name, "
+            "route_desc, route_type, mode_id, route_color, source_id, verification_status, is_active) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (route_id, "osm", short, longn, mtags.get("description"), gtype, mode_id, color,
+             source_id, "UNVERIFIED", 1),
+        )
+        route_count += 1
+
     for rid, tags, members in relations:
+        if rid in child_to_master:
+            continue
         route = (tags.get("route") or "").lower()
         if route not in STOP_ROUTE_TYPES:
             continue
@@ -207,6 +259,25 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
         )
         route_count += 1
 
+    stop_assoc = 0
+    shape_pts_total = 0
+    master_direction_used: Dict[int, set] = {}
+    for rid, tags, members in relations:
+        route = (tags.get("route") or "").lower()
+        if route not in STOP_ROUTE_TYPES:
+            continue
+        master_id = child_to_master.get(rid)
+        route_id = f"osm:relation:{master_id}" if master_id is not None else f"osm:relation:{rid}"
+        if master_id is not None:
+            used = master_direction_used.setdefault(master_id, set())
+            name_l = (tags.get("name") or "").lower()
+            direction = 1 if ("inbound" in name_l or "backward" in name_l or "return" in name_l) else 0
+            if direction in used:
+                direction = 1 - direction
+            used.add(direction)
+        else:
+            direction = 0
+
         route_stops: List[int] = []
         seen = set()
         for mtype, mref, role in members:
@@ -219,7 +290,7 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
                 seen.add(mref)
                 route_stops.append(mref)
 
-        shape_id = f"{route_id}:shape"
+        shape_id = f"osm:relation:{rid}:shape"
         shape_pts: List[Tuple[float, float]] = []
         for mtype, mref, role in members:
             if mtype != "w":
@@ -243,15 +314,15 @@ def extract(pbf_path: str, db_path: str, source_id: str = "osm-ph-geofabrik",
         conn.execute(
             "INSERT OR IGNORE INTO route_variants (variant_id, route_id, variant_name, direction_id, "
             "shape_id, source_id) VALUES (?,?,?,?,?,?)",
-            (f"{route_id}:v0", route_id, tags.get("name"), 0, shape_id if shape_pts else None, source_id),
+            (f"osm:relation:{rid}:variant", route_id, tags.get("name"), direction, shape_id if shape_pts else None, source_id),
         )
 
-        trip_id = f"{route_id}:trip:0"
+        trip_id = f"osm:relation:{rid}:trip:0"
         conn.execute(
-            "INSERT OR IGNORE INTO trips (trip_id, route_id, trip_headsign, shape_id, source_id, "
-            "verification_status) VALUES (?,?,?,?,?,?)",
-            (trip_id, route_id, tags.get("destination") or tags.get("to"), shape_id if shape_pts else None,
-             source_id, "UNVERIFIED"),
+            "INSERT OR IGNORE INTO trips (trip_id, route_id, trip_headsign, direction_id, shape_id, source_id, "
+            "verification_status) VALUES (?,?,?,?,?,?,?)",
+            (trip_id, route_id, tags.get("destination") or tags.get("to"), direction,
+             shape_id if shape_pts else None, source_id, "UNVERIFIED"),
         )
         for seq, nid in enumerate(route_stops, start=1):
             conn.execute(

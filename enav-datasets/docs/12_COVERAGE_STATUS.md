@@ -6,7 +6,7 @@
 ## Transit data
 - OSM (ODbL 1.0, Geofabrik Philippines extract) — UNVERIFIED community-sourced:
   - Stops: 13,553 (stop positions/platforms).
-  - Routes: 1,632 transit route relations.
+  - Routes: 1,121 (464 route_master groups + standalone); 1,632 route variants/directions.
   - Route shapes: 2,378,471 points.
   - Trips: 1,632; stop_times: 17,114 (NULL arrival/departure times — structure only).
   - Schedules/calendars: 0 (not invented).
