@@ -30,7 +30,7 @@ package_id, region_id, package_version, generated_at, data_sources, licenses, su
 Download, pause, resume, update, delete, integrity verification, version migration, interrupted download recovery. Implemented later in ENav app (not in this workspace).
 
 ## Integration modules (this workspace: integration/)
-Typed TypeScript modules: datasetLoader, stopSearch, routeSearch, fareCalc, scheduleLookup, transferSearch, journeyPlanner, packageManager, freshness. These are NOT yet wired into the ENav app; they are provided for integration. They honestly report "no dataset downloaded", "no service available", "dataset outdated", etc.
+Typed TypeScript modules: datasetLoader (incl. freshness check), stopSearch, routeSearch, fareCalc, scheduleLookup, transferSearch, journeyPlanner, packageManager. These are NOT yet wired into the ENav app; they are provided for integration. They honestly report "no dataset downloaded", "no service available", "dataset outdated", etc.
 
 ## Verification status in app
 The app must distinguish: no service available / no dataset downloaded / no matching route / dataset outdated / schedule unavailable / fare unknown. Never show fabricated results.
