@@ -22,10 +22,24 @@ export interface UserPreference {
   value: string
 }
 
+export type HazardType = 'pothole' | 'flood' | 'landslide' | 'fallen_tree' | 'traffic' | 'other'
+
+export interface HazardReport {
+  id?: number
+  type: HazardType
+  description: string
+  lat: number
+  lng: number
+  createdAt: number
+  status: 'pending' | 'submitted'
+  verified: false
+}
+
 export class EnavDB extends Dexie {
   savedPlaces!: Table<SavedPlace, number>
   downloadedRegions!: Table<DownloadedRegion, number>
   preferences!: Table<UserPreference, string>
+  hazardReports!: Table<HazardReport, number>
 
   constructor() {
     super('enav')
@@ -33,6 +47,12 @@ export class EnavDB extends Dexie {
       savedPlaces: '++id, name, createdAt',
       downloadedRegions: '++id, regionId, name',
       preferences: 'key',
+    })
+    this.version(2).stores({
+      savedPlaces: '++id, name, createdAt',
+      downloadedRegions: '++id, regionId, name',
+      preferences: 'key',
+      hazardReports: '++id, type, createdAt, status',
     })
   }
 }

@@ -187,3 +187,10 @@ Statuses: COMPLETE/PARTIAL/BLOCKED/NOT STARTED.
 - Build: tsc -b passes; vite build passes.
 - Tests: Vitest — db.test.ts, online-status.test.tsx (9 tests).
 - Next: Phase 4 public transport (no invented data; requires verified datasets).
+
+## 22. Hazard reporting & weather (community safety)
+- Local-first hazard reports (pothole, flood/baha, landslide, fallen tree, traffic, other) stored in Dexie v2 (`hazardReports`), unverified community data, never presented as official.
+- Hazard markers on map; report form captures type + description + location (GPS or map center).
+- Weather widget via Open-Meteo (free, no key): current conditions + rain probability; labeled as forecast (not 100% accurate) with link to PAGASA for official warnings.
+- Location stays on-device; no upload without consent.
+- Tests: tests/hazards.test.ts (5 tests).

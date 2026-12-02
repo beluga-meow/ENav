@@ -10,6 +10,8 @@ export interface MapViewHandle {
   clearRoute: () => void
   fitRoute: (coords: [number, number][]) => void
   getCenter: () => { lat: number; lng: number } | null
+  setHazardMarkers: (hazards: { id: number; lat: number; lng: number; type: string; color: string; emoji: string }[]) => void
+  clearHazardMarkers: () => void
 }
 
 export interface MapViewProps {
@@ -50,6 +52,7 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView({ onRea
   const mapRef = useRef<maplibregl.Map | null>(null)
   const userMarkerRef = useRef<maplibregl.Marker | null>(null)
   const destMarkerRef = useRef<maplibregl.Marker | null>(null)
+  const hazardMarkersRef = useRef<maplibregl.Marker[]>([])
   const onReadyRef = useRef(onReady)
   onReadyRef.current = onReady
   const pendingRouteRef = useRef<[number, number][] | null>(null)
@@ -140,6 +143,23 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView({ onRea
       if (!map) return null
       const c = map.getCenter()
       return { lat: c.lat, lng: c.lng }
+    },
+    setHazardMarkers: (hazards) => {
+      const map = mapRef.current
+      if (!map) return
+      hazardMarkersRef.current.forEach((m) => m.remove())
+      hazardMarkersRef.current = hazards.map((h) => {
+        const el = document.createElement('div')
+        el.textContent = h.emoji
+        el.style.fontSize = '18px'
+        el.style.lineHeight = '1'
+        el.title = h.type
+        return new maplibregl.Marker({ element: el }).setLngLat([h.lng, h.lat]).addTo(map)
+      })
+    },
+    clearHazardMarkers: () => {
+      hazardMarkersRef.current.forEach((m) => m.remove())
+      hazardMarkersRef.current = []
     },
   }), [])
 

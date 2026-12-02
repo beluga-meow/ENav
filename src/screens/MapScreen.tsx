@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import type { MapViewHandle } from '../components/MapView'
 import { fetchRoute, formatDistance, formatDuration, type RouteProfile, type RouteResult } from '../lib/routing'
+import { type HazardType } from '../lib/db'
+import { HAZARD_TYPES, hazardMeta, addHazardReport, listHazardReports, fetchWeather, weatherCodeLabel, type WeatherSnapshot } from '../lib/hazards'
 
 const MapView = lazy(() => import('../components/MapView'))
 
@@ -22,6 +24,13 @@ export default function MapScreen() {
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null)
   const [routeError, setRouteError] = useState<string | null>(null)
   const [showSteps, setShowSteps] = useState(false)
+  const [showReport, setShowReport] = useState(false)
+  const [reportType, setReportType] = useState<HazardType>('pothole')
+  const [reportDesc, setReportDesc] = useState('')
+  const [reporting, setReporting] = useState(false)
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(null)
+  const [weatherLoading, setWeatherLoading] = useState(false)
+  const [weatherError, setWeatherError] = useState<string | null>(null)
 
   // GPS tracking once map is ready
   useEffect(() => {
@@ -37,6 +46,53 @@ export default function MapScreen() {
     )
     return () => navigator.geolocation.clearWatch(id)
   }, [mapReady])
+
+  // Load hazard reports and sync markers
+  async function refreshHazards() {
+    const list = await listHazardReports()
+    mapRef.current?.setHazardMarkers(
+      list.map((h) => ({
+        id: h.id as number,
+        lat: h.lat,
+        lng: h.lng,
+        type: h.type,
+        color: hazardMeta(h.type).color,
+        emoji: hazardMeta(h.type).emoji,
+      })),
+    )
+  }
+
+  useEffect(() => {
+    refreshHazards()
+  }, [])
+
+  useEffect(() => {
+    if (!mapReady) return
+    refreshHazards()
+  }, [mapReady])
+
+  // Weather (online only)
+  useEffect(() => {
+    if (!online) return
+    const c = userLocation ?? mapRef.current?.getCenter()
+    if (!c) return
+    let cancelled = false
+    setWeatherLoading(true)
+    setWeatherError(null)
+    fetchWeather(c.lat, c.lng)
+      .then((w) => {
+        if (!cancelled) setWeather(w)
+      })
+      .catch(() => {
+        if (!cancelled) setWeatherError('Weather unavailable.')
+      })
+      .finally(() => {
+        if (!cancelled) setWeatherLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [online, mapReady, userLocation])
 
   async function search() {
     if (!mapReady) return
@@ -113,6 +169,28 @@ export default function MapScreen() {
     mapRef.current?.clearRoute()
   }
 
+  async function submitReport() {
+    setReporting(true)
+    try {
+      const origin = userLocation ?? mapRef.current?.getCenter()
+      if (!origin) {
+        setRouteError('Map not ready.')
+        return
+      }
+      await addHazardReport({
+        type: reportType,
+        description: reportDesc.trim(),
+        lat: origin.lat,
+        lng: origin.lng,
+      })
+      setReportDesc('')
+      setShowReport(false)
+      await refreshHazards()
+    } finally {
+      setReporting(false)
+    }
+  }
+
   return (
     <div style={{ position: 'relative', height: '100%', minHeight: 320 }}>
       <div style={{ position: 'absolute', top: 8, left: 8, right: 8, zIndex: 10, display: 'flex', gap: 8 }}>
@@ -127,8 +205,19 @@ export default function MapScreen() {
           {searching ? '…' : 'Go'}
         </button>
       </div>
-      <div style={{ position: 'absolute', top: 56, right: 8, zIndex: 9 }}>
+      <div style={{ position: 'absolute', top: 56, right: 8, zIndex: 9, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
         <span className="offline-badge">{online ? 'Online' : 'Offline'}</span>
+        {weather && (
+          <span className="offline-badge" title="Forecast, not a guarantee">
+            {weatherCodeLabel(weather.weatherCode)} {weather.temperatureC !== null ? `${Math.round(weather.temperatureC)}°C` : ''}
+            {weather.rainProbabilityPct !== null ? ` · ${weather.rainProbabilityPct}% rain` : ''}
+          </span>
+        )}
+        {weatherLoading && <span className="offline-badge">Loading weather…</span>}
+        {weatherError && <span className="offline-badge">{weatherError}</span>}
+        <a href="https://www.pagasa.dost.gov.ph/" target="_blank" rel="noopener noreferrer" className="offline-badge" style={{ textDecoration: 'none' }}>
+          PAGASA warnings ↗
+        </a>
       </div>
       <div style={{ position: 'absolute', top: 56, left: 8, zIndex: 9, display: 'flex', gap: 6, alignItems: 'center' }}>
         <select
@@ -148,7 +237,41 @@ export default function MapScreen() {
             Clear
           </button>
         )}
+        <button className="btn" onClick={() => setShowReport((s) => !s)} style={{ padding: '6px 10px', fontSize: 12 }}>
+          Report hazard
+        </button>
       </div>
+      {showReport && (
+        <div style={{ position: 'absolute', bottom: routeResult ? 230 : 8, left: 8, right: 8, zIndex: 11, background: 'var(--color-surface)', padding: 10, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
+          <div style={{ fontWeight: 600, marginBottom: 6 }}>Report a hazard (community, unverified)</div>
+          <select
+            value={reportType}
+            onChange={(e) => setReportType(e.target.value as HazardType)}
+            style={{ width: '100%', padding: 6, borderRadius: 8, border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 12, marginBottom: 6 }}
+          >
+            {HAZARD_TYPES.map((h) => (
+              <option key={h.type} value={h.type}>{h.emoji} {h.label}</option>
+            ))}
+          </select>
+          <input
+            value={reportDesc}
+            onChange={(e) => setReportDesc(e.target.value)}
+            placeholder="Description (optional)"
+            style={{ width: '100%', padding: 6, borderRadius: 8, border: '1px solid var(--color-border)', background: 'var(--color-surface)', fontSize: 12, marginBottom: 6, boxSizing: 'border-box' }}
+          />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn primary" onClick={submitReport} disabled={reporting} style={{ padding: '6px 10px', fontSize: 12 }}>
+              {reporting ? '…' : 'Submit'}
+            </button>
+            <button className="btn" onClick={() => setShowReport(false)} style={{ padding: '6px 10px', fontSize: 12 }}>
+              Cancel
+            </button>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 6 }}>
+            Stored on this device. Shared reports require a connection and are unverified until reviewed. Location is not uploaded without your consent.
+          </div>
+        </div>
+      )}
       {(notice || routeError) && (
         <div style={{ position: 'absolute', bottom: 8, left: 8, right: 8, zIndex: 10, background: 'var(--color-surface)', padding: 8, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
           {routeError || notice}
