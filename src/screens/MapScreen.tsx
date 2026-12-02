@@ -229,9 +229,9 @@ export default function MapScreen() {
       <div style={{ position: 'absolute', top: 56, right: 8, zIndex: 9, display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
         <span className="offline-badge">{online ? 'Online' : 'Offline'}</span>
         {weather && (
-          <span className="offline-badge" title="Forecast, not a guarantee">
+          <span className="offline-badge" title="Forecast from Open-Meteo, updated periodically. Not a guarantee — check PAGASA for official warnings.">
             {weatherCodeLabel(weather.weatherCode)} {weather.temperatureC !== null ? `${Math.round(weather.temperatureC)}°C` : ''}
-            {weather.rainProbabilityPct !== null ? ` · ${weather.rainProbabilityPct}% rain` : ''}
+            {weather.rainProbabilityPct !== null ? ` · ${weather.rainProbabilityPct}% chance of rain` : ''}
           </span>
         )}
         {weatherLoading && <span className="offline-badge">Loading weather…</span>}
