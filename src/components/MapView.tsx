@@ -78,19 +78,27 @@ const MapView = forwardRef<MapViewHandle, MapViewProps>(function MapView({ onRea
     })
     map.addControl(new maplibregl.NavigationControl(), 'top-right')
     mapRef.current = map
-    // 'load' waits for the first visually complete render (all tiles), which may
-    // never happen in restricted/offline environments. 'style.load' fires once the
-    // style itself is ready, which is the correct readiness signal for controls.
-    map.on('style.load', () => {
+    let readyFired = false
+    const fireReady = () => {
+      if (readyFired) return
+      readyFired = true
       onReadyRef.current?.()
       if (pendingRouteRef.current) {
         addRouteLayer(map, pendingRouteRef.current)
       }
-    })
-    // In case the style is already loaded (e.g. cached), fire readiness now.
-    if (map.isStyleLoaded()) {
-      onReadyRef.current?.()
     }
+    // 'load' waits for the first visually complete render (all tiles); in
+    // restricted/offline environments it may never fire. 'styledata' fires as
+    // soon as the style is parsed, which is the right readiness signal.
+    map.on('styledata', () => {
+      if (map.isStyleLoaded()) fireReady()
+    })
+    map.on('load', fireReady)
+    // Fallback: never leave the UI stuck on "Loading map…".
+    window.setTimeout(() => {
+      if (mapRef.current === map) fireReady()
+    }, 3000)
+    if (map.isStyleLoaded()) fireReady()
     return () => {
       map.remove()
       mapRef.current = null
