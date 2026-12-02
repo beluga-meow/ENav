@@ -35,11 +35,32 @@ export interface HazardReport {
   verified: false
 }
 
+export interface Activity {
+  id?: number
+  mode: 'walk' | 'run' | 'cycle'
+  startedAt: number
+  endedAt: number
+  distanceM: number
+  durationS: number
+  avgPaceMinPerKm: number | null
+  points: { lat: number; lng: number; t: number }[]
+}
+
+export interface Delivery {
+  id?: number
+  title: string
+  stops: { label: string; lat?: number; lng?: number; done: boolean }[]
+  createdAt: number
+  status: 'planned' | 'in_progress' | 'done'
+}
+
 export class EnavDB extends Dexie {
   savedPlaces!: Table<SavedPlace, number>
   downloadedRegions!: Table<DownloadedRegion, number>
   preferences!: Table<UserPreference, string>
   hazardReports!: Table<HazardReport, number>
+  activities!: Table<Activity, number>
+  deliveries!: Table<Delivery, number>
 
   constructor() {
     super('enav')
@@ -53,6 +74,14 @@ export class EnavDB extends Dexie {
       downloadedRegions: '++id, regionId, name',
       preferences: 'key',
       hazardReports: '++id, type, createdAt, status',
+    })
+    this.version(3).stores({
+      savedPlaces: '++id, name, createdAt',
+      downloadedRegions: '++id, regionId, name',
+      preferences: 'key',
+      hazardReports: '++id, type, createdAt, status',
+      activities: '++id, mode, startedAt',
+      deliveries: '++id, status, createdAt',
     })
   }
 }

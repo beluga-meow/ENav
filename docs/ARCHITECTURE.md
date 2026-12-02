@@ -188,6 +188,15 @@ Statuses: COMPLETE/PARTIAL/BLOCKED/NOT STARTED.
 - Tests: Vitest — db.test.ts, online-status.test.tsx (9 tests).
 - Next: Phase 4 public transport (no invented data; requires verified datasets).
 
+## 23. Phase 4–8 implementation (client-side)
+- Fare engine (`src/lib/fare.ts`): published minimum fare estimates for jeepney, bus, MRT/LRT, tricycle, taxi, ride-hail; labeled estimates.
+- FareScreen: fare calculator + honest "no verified schedules yet" state.
+- DeliverScreen: local-first multi-stop errand/delivery planner (Dexie `deliveries`).
+- FitnessScreen v2: GPS workout tracking (distance, duration, pace), saved to Dexie `activities`.
+- App nav restructured to 5 tabs (Map, Places, Fare, Deliver, Fitness); Profile via header; language toggle (en/fil).
+- Dexie v3 migration adds `activities` and `deliveries` tables.
+- Blocked: offline routing (needs road graph + WASM engine + backend), offline map downloads (backend), Android release (SDK not in env).
+
 ## 22. Hazard reporting & weather (community safety)
 - Local-first hazard reports (pothole, flood/baha, landslide, fallen tree, traffic, other) stored in Dexie v2 (`hazardReports`), unverified community data, never presented as official.
 - Hazard markers on map; report form captures type + description + location (GPS or map center).
