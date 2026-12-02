@@ -241,8 +241,14 @@ export default function MapScreen() {
           Report hazard
         </button>
       </div>
-      {showReport && (
-        <div style={{ position: 'absolute', bottom: routeResult ? 230 : 8, left: 8, right: 8, zIndex: 11, background: 'var(--color-surface)', padding: 10, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
+      <div style={{ position: 'absolute', bottom: 8, left: 8, right: 8, zIndex: 10, display: 'flex', flexDirection: 'column', gap: 8, pointerEvents: 'none' }}>
+        {(notice || routeError) && (
+          <div style={{ pointerEvents: 'auto', background: 'var(--color-surface)', padding: 8, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
+            {routeError || notice}
+          </div>
+        )}
+        {showReport && (
+          <div style={{ pointerEvents: 'auto', background: 'var(--color-surface)', padding: 10, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
           <div style={{ fontWeight: 600, marginBottom: 6 }}>Report a hazard (community, unverified)</div>
           <select
             value={reportType}
@@ -272,13 +278,8 @@ export default function MapScreen() {
           </div>
         </div>
       )}
-      {(notice || routeError) && (
-        <div style={{ position: 'absolute', bottom: 8, left: 8, right: 8, zIndex: 10, background: 'var(--color-surface)', padding: 8, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)' }}>
-          {routeError || notice}
-        </div>
-      )}
       {routeResult && (
-        <div style={{ position: 'absolute', bottom: routeError || notice ? 56 : 8, left: 8, right: 8, zIndex: 10, background: 'var(--color-surface)', padding: 10, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)', maxHeight: 220, overflowY: 'auto' }}>
+        <div style={{ pointerEvents: 'auto', background: 'var(--color-surface)', padding: 10, borderRadius: 8, fontSize: 13, border: '1px solid var(--color-border)', maxHeight: 220, overflowY: 'auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, marginBottom: 6 }}>
             <span>{formatDistance(routeResult.distance)}</span>
             <span>{formatDuration(routeResult.duration)}</span>
@@ -300,6 +301,7 @@ export default function MapScreen() {
           </div>
         </div>
       )}
+      </div>
       <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--color-text-muted)' }}>Loading map…</div>}>
         <MapView ref={mapRef} onReady={() => setMapReady(true)} />
       </Suspense>
